@@ -3,7 +3,7 @@ import {useState,useEffect,FormEvent} from 'react';
 import {ArrowUpRight,ArrowRight,Menu,X,Music2,Camera,Ticket,CalendarDays,MapPin,Check,Upload,LockKeyhole,Download,Copy,Plus,Trash2,LogOut,Guitar,Star,Zap,HandMetal} from 'lucide-react';
 import QRCode from 'qrcode';
 import PrivacyNotice from './PrivacyNotice';
-const crewRoles=[{id:'photo_booth',label:'Photo Booth Crew',hint:'Help guests capture the fun'},{id:'food_drink',label:'Food & Drink Crew',hint:'Help serve refreshments'},{id:'cleanup',label:'Cleanup Crew',hint:'Help tidy up after the celebration'},{id:'welcome_ticket',label:'Welcome & Ticket Crew',hint:'Greet guests and help with check-in'}];
+const crewRoles=[{id:'merch_table',label:'Merch Table',hint:'Help guests with party merch and favors'},{id:'photo_booth',label:'Photo Booth Crew',hint:'Help guests capture the fun'},{id:'food_drink',label:'Food & Drink Crew',hint:'Help serve refreshments'},{id:'cleanup',label:'Cleanup Crew',hint:'Help tidy up after the celebration'},{id:'welcome_ticket',label:'Welcome & Ticket Crew',hint:'Greet guests and help with check-in'}];
 type FoodChoice={id:string;quantity:number};
 type FoodItem={id:string;label:string;unit:string;needed:number;hint:string;claimed:number;remaining:number;received:number};
 type Invite={name:string,maxGuests:number,status:string,guests:number,guestNames:string,note:string,volunteerRoles:string[],volunteerNote:string,foodSelections:FoodChoice[],foodNote:string};

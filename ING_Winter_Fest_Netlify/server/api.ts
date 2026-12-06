@@ -12,10 +12,10 @@ async function equal(a:string,b:string){return await digest(a)===await digest(b)
 async function signature(s:string,secret:string){const key=await crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);return [...new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(s)))].map(x=>x.toString(16).padStart(2,'0')).join('')}
 async function admin(req:Request,env:Env){if(!env.SESSION_SECRET)return false;const c=req.headers.get('cookie')?.match(/(?:^|; )ing_host=([^;]+)/)?.[1];if(!c)return false;const [exp,sig]=c.split('.');return Number(exp)>Date.now()&&await equal(sig||'',await signature(exp,env.SESSION_SECRET))}
 const clean=(x:unknown,n=200)=>typeof x==='string'?x.trim().slice(0,n):'';
-const crewLabels:Record<string,string>={photo_booth:'Photo Booth Crew',food_drink:'Food & Drink Crew',cleanup:'Cleanup Crew',welcome_ticket:'Welcome & Ticket Crew'};
+const crewLabels:Record<string,string>={merch_table:'Merch Table',photo_booth:'Photo Booth Crew',food_drink:'Food & Drink Crew',cleanup:'Cleanup Crew',welcome_ticket:'Welcome & Ticket Crew'};
 function crewData(value:unknown){try{const data=JSON.parse(String(value||'{}'));return {volunteerRoles:Array.isArray(data.roles)?data.roles.filter((id:unknown)=>typeof id==='string'&&Object.hasOwn(crewLabels,id)):[],volunteerNote:clean(data.note,1000)}}catch{return {volunteerRoles:[],volunteerNote:''}}}
 const inviteCrewSQL="SELECT i.*,s.value AS volunteer_data FROM invites i LEFT JOIN settings s ON s.key=('volunteer:' || i.id) ORDER BY i.name";
-const defaultOpenCrewRoles=['photo_booth','food_drink'];
+const defaultOpenCrewRoles=['photo_booth','food_drink','merch_table'];
 async function openCrewRoles(db:Database):Promise<string[]>{const row=await db.prepare("SELECT value FROM settings WHERE key='crew_open_roles'").first<any>();return row?JSON.parse(row.value):defaultOpenCrewRoles}
 
 type FoodItem={id:string;label:string;unit:string;needed:number;hint:string};
@@ -83,7 +83,7 @@ export async function api(req:Request,env:Env):Promise<Response>{
  if(!await rate(req,env,'rsvp',60))return fail('Please try again tomorrow.',429);
  const b=await req.json() as any;if(!['going','declined'].includes(b.status))return fail('Choose an attendance response.');
  const guests=b.status==='going'?Number(b.guests):0;if(!Number.isInteger(guests)||guests<0||guests>row.max_guests||(b.status==='going'&&guests<1))return fail('Please check the number of guests.');
- if(b.volunteerRoles!==undefined&&(!Array.isArray(b.volunteerRoles)||b.volunteerRoles.length>4||b.volunteerRoles.some((id:unknown)=>typeof id!=='string'||!Object.hasOwn(crewLabels,id))))return fail('Please choose a listed volunteer role.');
+ if(b.volunteerRoles!==undefined&&(!Array.isArray(b.volunteerRoles)||b.volunteerRoles.length>Object.keys(crewLabels).length||b.volunteerRoles.some((id:unknown)=>typeof id!=='string'||!Object.hasOwn(crewLabels,id))))return fail('Please choose a listed volunteer role.');
  await initFood(env.DB);
  return await env.DB.transaction(async db=>{
  const food=await readFood(db,true);const activeInvite=await db.prepare('SELECT id,max_guests FROM invites WHERE id=?').bind(row.id).first<any>();if(!activeInvite)return fail('This invitation is no longer active.',403);if(guests>activeInvite.max_guests)return fail('Your invitation allowance changed. Refresh the page and check the guest count.',409);const oldClaim=food.claims[row.id];
@@ -124,7 +124,7 @@ export async function api(req:Request,env:Env):Promise<Response>{
  if(p==='/api/admin/crew'&&m==='GET')return json({openCrewRoles:await openCrewRoles(env.DB)});
  if(p==='/api/admin/crew'&&m==='PUT'){
  const b=await req.json() as any;const roles=b.openCrewRoles;
- if(!Array.isArray(roles)||roles.length>4||roles.some((id:unknown)=>typeof id!=='string'||!Object.hasOwn(crewLabels,id))||new Set(roles).size!==roles.length)return fail('Please choose listed volunteer roles.');
+ if(!Array.isArray(roles)||roles.length>Object.keys(crewLabels).length||roles.some((id:unknown)=>typeof id!=='string'||!Object.hasOwn(crewLabels,id))||new Set(roles).size!==roles.length)return fail('Please choose listed volunteer roles.');
  await initFood(env.DB);return await env.DB.transaction(async db=>{await readFood(db,true);await db.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind('crew_open_roles',JSON.stringify(roles)).run();return json({ok:true,openCrewRoles:roles})});
  }
  if(p==='/api/admin/food'&&m==='GET'){
